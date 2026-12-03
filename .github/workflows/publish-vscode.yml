@@ -52,7 +52,7 @@ jobs:
             platform: linux-arm64
           - os: windows-latest
             platform: win32-x64
-          - os: macos-13
+          - os: macos-15-intel
             platform: darwin-x64
           - os: macos-latest
             platform: darwin-arm64

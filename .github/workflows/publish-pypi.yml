@@ -52,7 +52,7 @@ jobs:
             wheel_platform: manylinux_2_17_aarch64
           - os: windows-latest
             wheel_platform: win_amd64
-          - os: macos-13
+          - os: macos-15-intel
             wheel_platform: macosx_10_9_x86_64
           - os: macos-latest
             wheel_platform: macosx_11_0_arm64

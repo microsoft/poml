@@ -18,7 +18,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
       fail-fast: false
 
-    runs-on: ${{ matrix.os }}
+    # Keep the required check name while using an image supported by Playwright.
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -53,7 +54,7 @@ jobs:
           cd packages/poml-browser
           npm run test:vitest -- --run
 
-      - uses: nick-invision/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
+      - uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
         if: matrix.os == 'macos-latest'
         with:
           max_attempts: 3
@@ -76,6 +77,8 @@ jobs:
         if: matrix.os != 'ubuntu-latest' && matrix.os != 'macos-latest'
 
   build:
+    # Preserve the existing required check name for the Intel macOS build.
+    name: build (${{ matrix.platform == 'darwin-x64' && 'macos-13' || matrix.os }}, ${{ matrix.platform }})
     strategy:
       matrix:
         include:
@@ -85,7 +88,7 @@ jobs:
             platform: linux-arm64
           - os: windows-latest
             platform: win32-x64
-          - os: macos-13
+          - os: macos-15-intel
             platform: darwin-x64
           - os: macos-latest
             platform: darwin-arm64
@@ -121,14 +124,14 @@ jobs:
       - run: python -m pytest -v python/tests
       - run: xvfb-run -a npm run compile && xvfb-run -a npm run test-vscode
         if: runner.os == 'Linux'
-      - uses: nick-invision/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
-        if: matrix.os == 'macos-13'
+      - uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
+        if: matrix.platform == 'darwin-x64'
         with:
           max_attempts: 3
           timeout_minutes: 10
           command: npm run compile && npm run test-vscode
       - run: npm run compile && npm run test-vscode
-        if: runner.os != 'Linux' && matrix.os != 'macos-13'
+        if: runner.os != 'Linux' && matrix.platform != 'darwin-x64'
 
   lint:
     runs-on: ubuntu-latest
@@ -164,7 +167,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Setup Python

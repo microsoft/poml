@@ -17,7 +17,7 @@ jobs:
           - os: windows-latest
             platform: win32-x64
             wheel_platform: win_amd64
-          - os: macos-13
+          - os: macos-15-intel
             platform: darwin-x64
             wheel_platform: macosx_10_9_x86_64
           - os: macos-latest
