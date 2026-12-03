@@ -22,11 +22,9 @@ def test_prompt():
                 p.text("This is a paragraph in the document.")
 
         xml_output = p.dump_xml()
-        assert xml_output == (
-            """<Task caption="My Task">This is a task description.<Paragraph>
+        assert xml_output == ("""<Task caption="My Task">This is a task description.<Paragraph>
     <Header>Subheading</Header>This is a paragraph in the document.</Paragraph>
-</Task>"""
-        )
+</Task>""")
         prompt_output = p.render()
         assert prompt_output == [
             {
