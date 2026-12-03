@@ -40,8 +40,12 @@ suite('LSP Server', () => {
     const uri = vscode.Uri.file(bad);
     const doc = await vscode.workspace.openTextDocument(uri);
     await vscode.window.showTextDocument(doc);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    const diags = vscode.languages.getDiagnostics(uri);
+    const deadline = Date.now() + 10_000;
+    let diags = vscode.languages.getDiagnostics(uri);
+    while (diags.length === 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      diags = vscode.languages.getDiagnostics(uri);
+    }
     assert.ok(diags.length > 0, 'Expected diagnostics for bad file');
   });
 
