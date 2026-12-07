@@ -43,6 +43,21 @@ const markdownElements = new Set([
   'ul',
 ]);
 
+const hiddenElements = new Set(['iframe', 'noscript', 'script', 'style', 'template']);
+
+function previewHeadingId(id: string): string {
+  // VS Code also handles #top when there is no corresponding heading.
+  return id.toLowerCase() === 'top' ? id : 'poml-heading-' + id;
+}
+
+function tableSpan(value: string | undefined, minimum: number): number | undefined {
+  if (!value || !/^\d+$/.test(value.trim())) {
+    return;
+  }
+  const span = Number(value);
+  return Number.isSafeInteger(span) && span >= minimum ? span : undefined;
+}
+
 function previewUrl(value: string | undefined, image = false): string | undefined {
   if (!value?.trim()) {
     return;
@@ -50,7 +65,7 @@ function previewUrl(value: string | undefined, image = false): string | undefine
   try {
     // Resolve against an HTTPS origin for the protocol check. The webview resolves relative URLs against its own base.
     const { protocol } = new URL(value, 'https://preview.invalid/');
-    if (protocol === 'https:' || protocol === 'http:' || (!image && protocol === 'mailto:')) {
+    if (protocol === 'https:' || (!image && (protocol === 'http:' || protocol === 'mailto:'))) {
       return value;
     }
     if (image && protocol === 'data:' && /^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/]+=*$/i.test(value)) {
@@ -68,18 +83,29 @@ export function renderMarkdownHtml(html: string): React.ReactNode[] {
     if (node.type === 'text') {
       return node.data;
     }
-    if (node.type !== 'tag' || !markdownElements.has(node.name)) {
+    if (node.type !== 'tag' || hiddenElements.has(node.name)) {
       return null;
+    }
+
+    // Showdown shifts headings down one level in the preview, including h6 to h7.
+    const tag = node.name === 'h7' ? 'h6' : node.name;
+    if (!markdownElements.has(tag)) {
+      return node.children.map(renderNode);
     }
 
     // Rebuild the fragment from allowed elements and attributes. No raw HTML is passed to React.
     const attributes = node.attribs;
     const props: Record<string, string | number | undefined> = { key };
-    switch (node.name) {
-      case 'a':
-        props.href = previewUrl(attributes.href);
+    if (/^h[1-6]$/.test(tag) && attributes.id) {
+      props.id = previewHeadingId(attributes.id);
+    }
+    switch (tag) {
+      case 'a': {
+        const href = previewUrl(attributes.href)?.trim();
+        props.href = href?.startsWith('#') && href.length > 1 ? '#' + previewHeadingId(href.slice(1)) : href;
         props.title = attributes.title;
         break;
+      }
       case 'img': {
         const src = previewUrl(attributes.src, true);
         return src ? (
@@ -90,7 +116,7 @@ export function renderMarkdownHtml(html: string): React.ReactNode[] {
       }
       case 'br':
       case 'hr':
-        return React.createElement(node.name, props);
+        return React.createElement(tag, props);
       case 'ol': {
         const start = Number(attributes.start);
         if (Number.isSafeInteger(start)) {
@@ -102,10 +128,12 @@ export function renderMarkdownHtml(html: string): React.ReactNode[] {
       case 'th': {
         // Showdown uses an inline style for Markdown table alignment. Keep only the alignment value.
         props.align = /^text-align:\s*(left|center|right);?$/i.exec(attributes.style ?? '')?.[1];
+        props.colSpan = tableSpan(attributes.colspan, 1);
+        props.rowSpan = tableSpan(attributes.rowspan, 0);
         break;
       }
     }
-    return React.createElement(node.name, props, node.children.map(renderNode));
+    return React.createElement(tag, props, node.children.map(renderNode));
   }
 
   return nodes.map(renderNode);

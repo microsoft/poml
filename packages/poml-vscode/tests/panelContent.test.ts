@@ -1,5 +1,8 @@
 import * as assert from 'assert';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { load } from 'cheerio';
+import { read, write } from 'poml';
 import { headlessPomlVscodePanelContent, pomlVscodePanelContent } from '../panel/content';
 
 function renderOptions() {
@@ -68,6 +71,49 @@ suite('Panel content helper', () => {
       assert.strictEqual(preview.find('a[href="https://example.invalid"]').text(), 'External link');
       assert.strictEqual(preview.find('a:not([href])').text(), 'Unsupported link');
       assert.strictEqual(preview.find('img[alt="Image preview"]').attr('src'), 'data:image/png;base64,YQ==');
+    }
+  });
+
+  test('the rendered XML example keeps its prompt text on initial load and refresh', async () => {
+    const rawText = readFileSync(resolve(__dirname, '../../../examples/102_render_xml.poml'), 'utf8');
+    const ir = await read(rawText);
+    for (const speakerMode of [true, false]) {
+      const options = { ...renderOptions(), speakerMode, rawText, ir, content: write(ir, { speaker: speakerMode }) };
+      for (const render of [pomlVscodePanelContent, headlessPomlVscodePanelContent]) {
+        const preview = load(render(options))('#content');
+        assert.match(preview.text(), /Senior Systems Architecture Consultant/);
+        assert.match(preview.text(), /Maximum 18-month implementation window/);
+        assert.strictEqual(preview.find('role, task, constraints, item').length, 0);
+      }
+    }
+  });
+
+  test('heading links, merged table cells and image fallbacks survive a preview refresh', () => {
+    const options = {
+      ...renderOptions(),
+      content: [
+        '[Go to appendix](#appendix) [Back to top](#top)',
+        '###### Appendix',
+        '<table><tbody><tr><th colspan="2">Expenses</th></tr>' +
+          '<tr><td rowspan="0">Meals</td><td>Lunch</td></tr><tr><td colspan="-1">Dinner</td></tr></tbody></table>',
+        '<section>Keep <strong>this text</strong><template>hidden template</template></section>',
+        '![Local diagram](http://localhost:8000/diagram.png) [Local site](http://localhost:8000/)',
+      ],
+    };
+    for (const render of [pomlVscodePanelContent, headlessPomlVscodePanelContent]) {
+      const preview = load(render(options))('#content');
+      const headingId = preview.find('h6').attr('id');
+      assert.ok(headingId && headingId !== 'appendix');
+      assert.strictEqual(preview.find('a').first().attr('href'), '#' + headingId);
+      assert.strictEqual(preview.find('a').eq(1).attr('href'), '#top');
+      assert.strictEqual(preview.find('th').attr('colspan'), '2');
+      assert.strictEqual(preview.find('td').first().attr('rowspan'), '0');
+      assert.strictEqual(preview.find('td').last().attr('colspan'), undefined);
+      assert.strictEqual(preview.find('strong').text(), 'this text');
+      assert.doesNotMatch(preview.text(), /hidden template/);
+      assert.match(preview.text(), /Local diagram/);
+      assert.strictEqual(preview.find('img').length, 0);
+      assert.strictEqual(preview.find('a').last().attr('href'), 'http://localhost:8000/');
     }
   });
 });
