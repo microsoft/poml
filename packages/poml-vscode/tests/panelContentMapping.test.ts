@@ -14,6 +14,7 @@ test('panel embeds line numbers', () => {
     doubleClickToSwitchToEditor: false,
     speakerMode: true,
     displayFormat: 'plain',
+    cspSource: 'https://assets.example.invalid',
     contexts: [],
     stylesheets: [],
     rawText: '<p speaker="ai">hello</p>',

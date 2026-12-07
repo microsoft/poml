@@ -20,6 +20,22 @@ import { getClient } from 'poml-vscode/extension';
 import { getTelemetryReporter } from 'poml-vscode/util/telemetryClient';
 import { TelemetryEvent } from 'poml-vscode/util/telemetryServer';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isDisplayFormat(value: unknown): value is WebviewUserOptions['displayFormat'] {
+  return value === 'plain' || value === 'rendered' || value === 'ir';
+}
+
+function isPreviewLine(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function restoreResourceList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((file): file is string => typeof file === 'string') : [];
+}
+
 /**
  * A wrapper for a webview panel, exposing "preview"-specific functionalities.
  * It's responsible for creating, reviving the panel and handling editor events.
@@ -62,10 +78,10 @@ export class POMLWebviewPanel {
       resource,
       locked,
       {
-        speakerMode: state.speakerMode,
-        displayFormat: state.displayFormat,
-        contexts: state.contexts ?? [],
-        stylesheets: state.stylesheets ?? [],
+        speakerMode: typeof state.speakerMode === 'boolean' ? state.speakerMode : true,
+        displayFormat: isDisplayFormat(state.displayFormat) ? state.displayFormat : 'plain',
+        contexts: restoreResourceList(state.contexts),
+        stylesheets: restoreResourceList(state.stylesheets),
       },
       context,
       previewConfigurations,
@@ -75,7 +91,7 @@ export class POMLWebviewPanel {
 
     preview.editor.webview.options = POMLWebviewPanel.getWebviewOptions(resource, context);
 
-    if (line !== undefined && !isNaN(line)) {
+    if (isPreviewLine(line)) {
       preview.line = line;
     }
     await preview.doUpdate();
@@ -152,27 +168,34 @@ export class POMLWebviewPanel {
     );
 
     this.editor.webview.onDidReceiveMessage(
-      (e) => {
-        if (e.source !== this._pomlUri.toString()) {
+      (e: unknown) => {
+        if (!isRecord(e) || e.source !== this._pomlUri.toString() || !isRecord(e.body)) {
           return;
         }
 
+        const { body } = e;
         switch (e.type) {
           case WebviewMessage.Command:
-            vscode.commands.executeCommand(e.body.command, ...e.body.args);
-            break;
+            return this.executeToolbarCommand(body);
 
           case WebviewMessage.RevealLine:
-            this.onDidScrollPreview(e.body.line);
+            if (isPreviewLine(body.line)) {
+              this.onDidScrollPreview(body.line);
+            }
             break;
 
           case WebviewMessage.DidClick:
-            this.onDidClickPreview(e.body.line);
+            if (isPreviewLine(body.line)) {
+              this.onDidClickPreview(body.line);
+            }
             break;
 
           case WebviewMessage.Form:
-            this._userOptions = { ...this._userOptions, ...e.body };
-            this.onDidUserOptionsChange();
+            if (typeof body.speakerMode === 'boolean' && isDisplayFormat(body.displayFormat)) {
+              this._userOptions.speakerMode = body.speakerMode;
+              this._userOptions.displayFormat = body.displayFormat;
+              this.onDidUserOptionsChange();
+            }
             break;
         }
       },
@@ -326,6 +349,32 @@ export class POMLWebviewPanel {
   public toggleLock() {
     this._locked = !this._locked;
     this.editor.title = POMLWebviewPanel.getPreviewTitle(this._pomlUri, this._locked);
+  }
+
+  private async executeToolbarCommand({ command, args }: Record<string, unknown>): Promise<void> {
+    if (!Array.isArray(args)) {
+      return;
+    }
+
+    switch (command) {
+      case 'poml.addContextFile':
+      case 'poml.addStylesheetFile':
+        // These commands open a picker for the active preview.
+        if (args.length === 0 && this.editor.active) {
+          await vscode.commands.executeCommand(command);
+        }
+        break;
+      case 'poml.removeContextFile':
+        if (args.length === 1 && typeof args[0] === 'string' && this._userOptions.contexts.includes(args[0])) {
+          this.removeContext(args[0]);
+        }
+        break;
+      case 'poml.removeStylesheetFile':
+        if (args.length === 1 && typeof args[0] === 'string' && this._userOptions.stylesheets.includes(args[0])) {
+          this.removeStylesheet(args[0]);
+        }
+        break;
+    }
   }
 
   public addContext(file: string) {
@@ -485,6 +534,7 @@ export class POMLWebviewPanel {
       ...webviewConfig,
       ...this._userOptions,
       ...response,
+      cspSource: this.editor.webview.cspSource,
       extensionResourcePath: this.extensionResourcePath.bind(this),
       localResourcePath: this.localResourcePath.bind(this),
     });
@@ -500,7 +550,7 @@ export class POMLWebviewPanel {
   private static getWebviewOptions(resource: vscode.Uri, context: vscode.ExtensionContext): vscode.WebviewOptions {
     return {
       enableScripts: true,
-      enableCommandUris: true,
+      enableCommandUris: false,
       localResourceRoots: POMLWebviewPanel.getLocalResourceRoots(resource, context),
     };
   }
@@ -523,7 +573,7 @@ export class POMLWebviewPanel {
   private onDidScrollPreview(line: number) {
     this.line = line;
     for (const editor of vscode.window.visibleTextEditors) {
-      if (!this.isPreviewOf(editor.document.uri)) {
+      if (!this.isPreviewOf(editor.document.uri) || line >= editor.document.lineCount) {
         continue;
       }
 

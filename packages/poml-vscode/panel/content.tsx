@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { randomBytes } from 'node:crypto';
 import { renderToString } from 'react-dom/server';
 import { PreviewResponse, WebviewState, WebviewUserOptions } from './types';
 import { Message, RichContent, SourceMapMessage, SourceMapRichContent } from 'poml';
@@ -9,10 +10,12 @@ import {
   ContentMultiMediaBinary,
 } from 'poml/base';
 import { Converter as MarkdownConverter } from 'showdown';
+import { renderMarkdownHtml } from './markdown';
 
 type HeadlessPomlVscodePanelContentProps = WebviewUserOptions & PreviewResponse;
 
 interface PomlVscodePanelContentProps extends WebviewState, HeadlessPomlVscodePanelContentProps {
+  cspSource: string;
   extensionResourcePath: (mediaFile: string) => string;
   localResourcePath: (resourceFile: string) => string;
 }
@@ -182,7 +185,7 @@ function Markdown(props: { content: RichContent }) {
 
   const concatenatedMarkdown = richContentToMarkdown(props.content);
 
-  return <div dangerouslySetInnerHTML={{ __html: converter.makeHtml(concatenatedMarkdown) }} />;
+  return <div>{renderMarkdownHtml(converter.makeHtml(concatenatedMarkdown))}</div>;
 }
 
 function ChatMessages(props: {
@@ -364,17 +367,27 @@ function Content(props: WebviewUserOptions & PreviewResponse) {
 }
 
 function Root(props: PomlVscodePanelContentProps) {
-  const { extensionResourcePath, localResourcePath, ...state } = props;
-  const nonce = new Date().getTime() + '' + new Date().getMilliseconds();
+  const { cspSource, extensionResourcePath, localResourcePath, ...state } = props;
+  const nonce = randomBytes(24).toString('base64');
+  const csp = [
+    "default-src 'none'",
+    `base-uri ${cspSource}`,
+    "form-action 'none'",
+    `img-src ${cspSource} https: data:`,
+    `font-src ${cspSource}`,
+    `style-src ${cspSource}`,
+    `script-src 'nonce-${nonce}'`,
+  ].join('; ');
 
   return (
     <html lang='en'>
       <head>
         <meta httpEquiv='Content-type' content='text/html;charset=UTF-8' />
-        <meta id='webview-state' data-state={JSON.stringify(props)} />
+        <meta httpEquiv='Content-Security-Policy' content={csp} />
+        <meta id='webview-state' data-state={JSON.stringify(state)} />
         <script src={extensionResourcePath('index.js')} nonce={nonce}></script>
-        <link href={extensionResourcePath('style.css')} rel='stylesheet' nonce={nonce} />
-        <link href={extensionResourcePath('codicons/codicon.css')} rel='stylesheet' nonce={nonce} />
+        <link href={extensionResourcePath('style.css')} rel='stylesheet' />
+        <link href={extensionResourcePath('codicons/codicon.css')} rel='stylesheet' />
         <base href={localResourcePath(state.source)} />
       </head>
       <body className='vscode-body'>
