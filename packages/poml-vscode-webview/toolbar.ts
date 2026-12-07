@@ -84,7 +84,7 @@ export const setupToolbar = (vscode: any, messaging: MessagePoster) => {
   /* Delegated click-handlers (registered ONCE)                         */
   /* ------------------------------------------------------------------ */
 
-  $(document)
+  $('.toolbar')
     // Add context / stylesheet
     .off('click', '#add-context')
     .on('click', '#add-context', () => messaging.postCommand('poml.addContextFile', []))
