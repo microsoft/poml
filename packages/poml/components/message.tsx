@@ -157,7 +157,11 @@ export const Conversation = component('Conversation', ['conversation'])((
     <Text>
       {messages.map((message, index) => (
         <Text key={`message-${index}`} speaker={message.speaker} {...others}>
-          <MessageContent content={message.content} {...others} />
+          {/* MessageContent parses string attributes as JSON. Quote text so even "99" stays a string. */}
+          <MessageContent
+            content={typeof message.content === 'string' ? JSON.stringify(message.content) : message.content}
+            {...others}
+          />
         </Text>
       ))}
     </Text>

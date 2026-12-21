@@ -864,6 +864,25 @@ describe('message components', () => {
     expect(element[2]).toBe('Please wait...');
   });
 
+  test.each(['99', 'false', 'null', '"yes"', '{"year":2025}', '[1,2]'])(
+    'Conversation preserves JSON-looking text: %s',
+    async (content) => {
+      const messages = [
+        { speaker: 'ai', content: 'Which year?' },
+        { speaker: 'human', content },
+      ];
+      const ir = await read('<conversation messages="{{messages}}" />', undefined, { messages });
+      expect(write(ir, { speaker: true })).toEqual(messages);
+    },
+  );
+
+  test('Conversation preserves MessageContent styles on text', async () => {
+    const messages = [{ speaker: 'human', content: 'foo    bar' }];
+    const stylesheet = { 'msg-content': { whiteSpace: 'pre' } };
+    const ir = await read('<conversation messages="{{messages}}" />', undefined, { messages }, stylesheet);
+    expect(write(ir, { speaker: true })).toEqual(messages);
+  });
+
   test('Conversation with tool messages', async () => {
     const toolRequest = {
       type: 'application/vnd.poml.toolrequest' as const,
