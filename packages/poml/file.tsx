@@ -1135,7 +1135,11 @@ export class PomlFile {
           }
         });
 
-        const avoidObject = (el: any) => {
+        const renderTextValue = (el: any) => {
+          // React omits boolean children, but template text should display them.
+          if (typeof el === 'boolean') {
+            return String(el);
+          }
           if (typeof el === 'object' && el !== null && !React.isValidElement(el)) {
             return JSON.stringify(el);
           }
@@ -1149,7 +1153,7 @@ export class PomlFile {
             // const text = this.config.trim ? trimText(el.text || '', isFirst, isLast) : el.text || '';
             acc.push(
               ...this.handleText(el.text ?? '', { ...globalContext, ...currentLocal }, this.xmlElementRange(el)).map(
-                avoidObject,
+                renderTextValue,
               ),
             );
           } else if (el.type === 'XMLElement') {

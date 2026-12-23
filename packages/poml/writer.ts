@@ -1132,15 +1132,20 @@ export class MarkdownWriter extends Writer<MarkdownOptions> {
     } else if (element.is('u')) {
       return this.wrapBox(this.writeElementTrees(element.contents(), $, element), '__', '__', element);
     } else if (element.is('code')) {
-      let paragraphs;
-      if (element.attr('inline') === 'false') {
-        const lang = element.attr('lang') || '';
-        paragraphs = this.wrapBox(this.writeElementTrees(element.contents(), $, element), '```' + lang + '\n', '\n```');
-        return this.handleParagraph(paragraphs, element);
-      } else {
-        // inline = true or undefined
-        return this.wrapBox(this.writeElementTrees(element.contents(), $, element), '`', '`', element);
+      const code = this.writeElementTrees(element.contents(), $, element);
+      const block = element.attr('inline') === 'false';
+      let length = block ? 3 : 1;
+      for (const [run] of code.text.matchAll(/`+/g)) {
+        length = Math.max(length, run.length + 1);
       }
+      const fence = '`'.repeat(length);
+      if (block) {
+        const lang = element.attr('lang') || '';
+        return this.handleParagraph(this.wrapBox(code, fence + lang + '\n', '\n' + fence), element);
+      }
+      // Separate backticks at the edges of a code span from its delimiters.
+      const pad = code.text.startsWith('`') || code.text.endsWith('`') ? ' ' : '';
+      return this.wrapBox(code, fence + pad, pad + fence, element);
     } else if (element.is('table')) {
       const contents = element.contents();
       if (contents.length !== 2 || (!contents.first().is('thead') && !contents.first().is('tbody'))) {
