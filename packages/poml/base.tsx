@@ -173,7 +173,14 @@ export const irElement = (type: string, props: any, ...children: React.ReactNode
       }),
   );
 
-  const trimmedChildren = trimChildrenWhiteSpace(children, props);
+  // Preserve literal code, but keep filtering layout whitespace around nested
+  // components such as <document> and <list>.
+  const literalBlock =
+    type === 'code' &&
+    propsWithoutUndefined.inline === 'false' &&
+    props.whiteSpace === undefined &&
+    !flattenChildren(children).some(React.isValidElement);
+  const trimmedChildren = trimChildrenWhiteSpace(children, literalBlock ? { ...props, whiteSpace: 'pre' } : props);
   return React.createElement(type, propsWithoutUndefined, ...trimmedChildren);
 };
 

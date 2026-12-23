@@ -697,6 +697,29 @@ export class MarkdownWriter extends Writer<MarkdownOptions> {
     }
   }
 
+  private normalizeCodeSpanLines(code: MarkdownBox): void {
+    if (code.text.includes('\r\n') && (code.mappings.length || code.multimedia.length)) {
+      // Collapsing CRLF removes one character per pair from output offsets.
+      const offsets: number[] = [];
+      let offset = 0;
+      for (let i = 0; i < code.text.length; i++) {
+        offsets.push(offset);
+        if (!code.text.startsWith('\r\n', i)) {
+          offset++;
+        }
+      }
+      offsets.push(offset);
+      for (const mapping of code.mappings) {
+        mapping.outputStart = offsets[mapping.outputStart];
+        mapping.outputEnd = offsets[mapping.outputEnd];
+      }
+      for (const media of code.multimedia) {
+        media.index = offsets[media.index];
+      }
+    }
+    code.text = code.text.replace(/\r\n?|\n/g, ' ');
+  }
+
   private wrapBox(
     box: MarkdownBox,
     wrapBefore: string,
@@ -1132,15 +1155,25 @@ export class MarkdownWriter extends Writer<MarkdownOptions> {
     } else if (element.is('u')) {
       return this.wrapBox(this.writeElementTrees(element.contents(), $, element), '__', '__', element);
     } else if (element.is('code')) {
-      let paragraphs;
-      if (element.attr('inline') === 'false') {
-        const lang = element.attr('lang') || '';
-        paragraphs = this.wrapBox(this.writeElementTrees(element.contents(), $, element), '```' + lang + '\n', '\n```');
-        return this.handleParagraph(paragraphs, element);
-      } else {
-        // inline = true or undefined
-        return this.wrapBox(this.writeElementTrees(element.contents(), $, element), '`', '`', element);
+      const code = this.writeElementTrees(element.contents(), $, element);
+      const block = element.attr('inline') === 'false';
+      let length = block ? 3 : 1;
+      for (const [run] of code.text.matchAll(/`+/g)) {
+        length = Math.max(length, run.length + 1);
       }
+      const fence = '`'.repeat(length);
+      if (block) {
+        const lang = element.attr('lang') || '';
+        return this.handleParagraph(this.wrapBox(code, fence + lang + '\n', '\n' + fence), element);
+      }
+      // Three or more backticks can start a fenced block at the beginning
+      // of a paragraph. Shorter delimiters can keep their original newlines.
+      if (length >= 3) {
+        this.normalizeCodeSpanLines(code);
+      }
+      // Separate backticks at the edges of a code span from its delimiters.
+      const pad = code.text.startsWith('`') || code.text.endsWith('`') ? ' ' : '';
+      return this.wrapBox(code, fence + pad, pad + fence, element);
     } else if (element.is('table')) {
       const contents = element.contents();
       if (contents.length !== 2 || (!contents.first().is('thead') && !contents.first().is('tbody'))) {
