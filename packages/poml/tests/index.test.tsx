@@ -41,11 +41,27 @@ describe('endToEnd', () => {
   });
 
   test.each([
+    ['<code whiteSpace="pre">first\n``second</code>', '```first ``second```'],
+    ['<code whiteSpace="pre">first\r\n``second</code>', '```first ``second```'],
     ['<code inline="true">a`b</code>', '``a`b``'],
     ['<code>`a``b`</code>', '``` `a``b` ```'],
     ['<code inline="false">x\n```\ny</code>', '````\nx\n```\ny\n````'],
   ])('keeps backticks inside Markdown code: %s', async (input, expected) => {
     expect(await poml(`<poml>${input}</poml>`)).toBe(expected);
+  });
+
+  test('inline code maps nested text after a CRLF to its original source', async () => {
+    const text = '<poml><code whiteSpace="pre">first\r\n``<b>second</b></code></poml>';
+    const segments = writeWithSourceMap(await read(text), { speaker: true });
+    expect(segments).toMatchObject([
+      {
+        content: [
+          { content: '```first ``' },
+          { content: '**second**', startIndex: text.indexOf('<b>'), endIndex: text.indexOf('</b>') + 3 },
+          { content: '```' },
+        ],
+      },
+    ]);
   });
 
   test('whiteSpace', async () => {

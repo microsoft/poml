@@ -53,6 +53,17 @@ interface Range {
   end: number;
 }
 
+const renderTextValue = (el: any) => {
+  // React omits boolean children, but template text should display them.
+  if (typeof el === 'boolean') {
+    return String(el);
+  }
+  if (typeof el === 'object' && el !== null && !React.isValidElement(el)) {
+    return JSON.stringify(el);
+  }
+  return el;
+};
+
 export class PomlFile {
   private text: string;
   private sourcePath: string | undefined;
@@ -661,9 +672,7 @@ export class PomlFile {
     contents.forEach((el, idx) => {
       if (el.type === 'XMLTextContent') {
         resultNodes.push(
-          ...included
-            .handleText(el.text ?? '', context, included.xmlElementRange(el))
-            .map((v) => (typeof v === 'object' && v !== null && !React.isValidElement(v) ? JSON.stringify(v) : v)),
+          ...included.handleText(el.text ?? '', context, included.xmlElementRange(el)).map(renderTextValue),
         );
       } else if (el.type === 'XMLElement') {
         const child = included.parseXmlElement(el as XMLElement, context, {});
@@ -1134,17 +1143,6 @@ export class PomlFile {
             return true;
           }
         });
-
-        const renderTextValue = (el: any) => {
-          // React omits boolean children, but template text should display them.
-          if (typeof el === 'boolean') {
-            return String(el);
-          }
-          if (typeof el === 'object' && el !== null && !React.isValidElement(el)) {
-            return JSON.stringify(el);
-          }
-          return el;
-        };
 
         const processedContents = contents.reduce((acc, el, i) => {
           if (el.type === 'XMLTextContent') {

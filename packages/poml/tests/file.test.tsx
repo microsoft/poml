@@ -414,6 +414,12 @@ describe('include', () => {
     expect(result).toBe('1\n\n2');
   });
 
+  test('include renders boolean text directly under the root', async () => {
+    const text = '<poml><include src="assets/includeBoolean.poml"/></poml>';
+    const result = write(await read(text, undefined, { flag: false }, undefined, __filename));
+    expect(result).toBe('false');
+  });
+
   test('include if', async () => {
     const text = '<poml><include src="assets/includeChild.poml" if="false"/></poml>';
     const result = write(await read(text, undefined, { name: 'world' }, undefined, __filename));
