@@ -11,6 +11,10 @@ from poml.api import poml
 
 def poml_formatter(markup: Union[str, Path], speaker_mode: bool, context: dict | None = None):
     response = poml(markup, chat=speaker_mode, context=context, format="langchain")
+    # LangChain requires content even when the assistant only calls a tool.
+    for message in response["messages"]:
+        if message["type"] == "ai" and message["data"].get("tool_calls"):
+            message["data"].setdefault("content", "")
     return messages_from_dict(response["messages"])
 
 
