@@ -183,11 +183,11 @@ export async function commandLine(args: CliArgs) {
   let context: { [key: string]: any } = {};
   if (args.context) {
     for (const pair of args.context) {
-      if (!pair.includes('=')) {
+      const separator = pair.indexOf('=');
+      if (separator === -1) {
         throw new Error(`Invalid context variable, must include one '=': ${pair}`);
       }
-      const [key, value] = pair.split('=', 2);
-      context[key] = value;
+      context[pair.slice(0, separator)] = pair.slice(separator + 1);
     }
   } else if (args.contextFile) {
     const contextFilePath = path.resolve(workingDirectory, args.contextFile);

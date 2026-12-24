@@ -663,6 +663,12 @@ describe('cli', () => {
     expect(process.stdout.write).toHaveBeenCalledWith('{"messages":"world"}');
   });
 
+  test('context preserves equals signs in values', async () => {
+    const url = 'https://example.org/search?q=red&page=2';
+    await commandLine({ input: '<poml>{{url}}</poml>', context: [`url=${url}`], speakerMode: false });
+    expect(process.stdout.write).toHaveBeenCalledWith(JSON.stringify({ messages: url }));
+  });
+
   test('contextSpeaker', async () => {
     const text = '<Markup.Paragraph>{{name}}</Markup.Paragraph>';
     await commandLine({ input: text, context: ['name=world'] });
