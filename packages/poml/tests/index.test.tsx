@@ -864,6 +864,40 @@ describe('message components', () => {
     expect(element[2]).toBe('Please wait...');
   });
 
+  test.each(['99', 'false', 'null', '"yes"', '{"year":2025}', '[1,2]'])(
+    'Conversation preserves JSON-looking text: %s',
+    async (content) => {
+      const messages = [
+        { speaker: 'ai', content: 'Which year?' },
+        { speaker: 'human', content },
+      ];
+      const ir = await read('<conversation messages="{{messages}}" />', undefined, { messages });
+      expect(write(ir, { speaker: true })).toEqual(messages);
+    },
+  );
+
+  test('Conversation preserves MessageContent styles on text', async () => {
+    const messages = [{ speaker: 'human', content: 'foo    bar' }];
+    const stylesheet = { 'msg-content': { whiteSpace: 'pre' } };
+    const ir = await read('<conversation messages="{{messages}}" />', undefined, { messages }, stylesheet);
+    expect(write(ir, { speaker: true })).toEqual(messages);
+  });
+
+  test.each(['99', 'true', 'false', 'null'])('Conversation preserves tool response text: %s', async (content) => {
+    const response = { type: 'application/vnd.poml.toolresponse', id: 'call-1', name: 'count', content };
+    const messages = [
+      { speaker: 'human', content: 'How many?' },
+      { speaker: 'ai', content: [{ type: 'application/vnd.poml.toolrequest', id: 'call-1', name: 'count', content: {} }] },
+      { speaker: 'tool', content: [response] },
+      { speaker: 'ai', content: 'Done.' },
+    ];
+
+    ErrorCollection.clear();
+    const ir = await read('<conversation messages="{{messages}}" />', undefined, { messages });
+    expect(write(ir, { speaker: true })).toEqual(messages);
+    expect(ErrorCollection.empty()).toBe(true);
+  });
+
   test('Conversation with tool messages', async () => {
     const toolRequest = {
       type: 'application/vnd.poml.toolrequest' as const,
