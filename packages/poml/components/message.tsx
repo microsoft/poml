@@ -112,7 +112,7 @@ export const MessageContent = component('MessageContent', ['msg-content'])((
       const toolResponse = media as ContentMultiMediaToolResponse;
       return (
         <ToolResponse key={key} id={toolResponse.id} name={toolResponse.name} {...others}>
-          <MessageContent content={toolResponse.content} {...others} />
+          <MessageContent content={messageContentProp(toolResponse.content)} {...others} />
         </ToolResponse>
       );
     } else {
@@ -126,6 +126,24 @@ export const MessageContent = component('MessageContent', ['msg-content'])((
     return <Text>{content.map((item, index) => displayStringOrMultimedia(item, `content-${index}`))}</Text>;
   }
 });
+
+// MessageContent parses string attributes as JSON. Preserve text even when it looks like JSON.
+function messageContentProp(content: RichContent): RichContent {
+  return typeof content === 'string' ? JSON.stringify(content) : content;
+}
+
+function conversationSpeaker({ speaker, content }: Message) {
+  // ToolResponse already supplies the tool speaker, which Text does not accept.
+  if (
+    speaker === 'tool' &&
+    Array.isArray(content) &&
+    content.length > 0 &&
+    content.every((part) => typeof part !== 'string' && part.type === 'application/vnd.poml.toolresponse')
+  ) {
+    return undefined;
+  }
+  return speaker;
+}
 
 interface ConversationProps {
   messages: Message[];
@@ -156,12 +174,8 @@ export const Conversation = component('Conversation', ['conversation'])((
   return (
     <Text>
       {messages.map((message, index) => (
-        <Text key={`message-${index}`} speaker={message.speaker} {...others}>
-          {/* MessageContent parses string attributes as JSON. Quote text so even "99" stays a string. */}
-          <MessageContent
-            content={typeof message.content === 'string' ? JSON.stringify(message.content) : message.content}
-            {...others}
-          />
+        <Text key={`message-${index}`} speaker={conversationSpeaker(message)} {...others}>
+          <MessageContent content={messageContentProp(message.content)} {...others} />
         </Text>
       ))}
     </Text>
