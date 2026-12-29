@@ -1166,13 +1166,15 @@ export class MarkdownWriter extends Writer<MarkdownOptions> {
         const lang = element.attr('lang') || '';
         return this.handleParagraph(this.wrapBox(code, fence + lang + '\n', '\n' + fence), element);
       }
-      // Three or more backticks can start a fenced block at the beginning
-      // of a paragraph. Shorter delimiters can keep their original newlines.
-      if (length >= 3) {
+      // Long delimiters can open a fence, and blank lines split paragraphs
+      // even with short delimiters. Count CRLF as a single line ending.
+      if (length >= 3 || /(?:\n|\r(?!\n))[ \t]*[\r\n]/.test(code.text)) {
         this.normalizeCodeSpanLines(code);
       }
-      // Separate backticks at the edges of a code span from its delimiters.
-      const pad = code.text.startsWith('`') || code.text.endsWith('`') ? ' ' : '';
+      // CommonMark turns line endings into spaces, then strips one space
+      // from both ends unless the entire span consists of spaces.
+      const trimsEdges = /^[ \r\n]/.test(code.text) && /[ \r\n]$/.test(code.text) && /[^ \r\n]/.test(code.text);
+      const pad = code.text.startsWith('`') || code.text.endsWith('`') || trimsEdges ? ' ' : '';
       return this.wrapBox(code, fence + pad, pad + fence, element);
     } else if (element.is('table')) {
       const contents = element.contents();

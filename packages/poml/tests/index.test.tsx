@@ -50,15 +50,31 @@ describe('endToEnd', () => {
     expect(await poml(`<poml>${input}</poml>`)).toBe(expected);
   });
 
-  test('inline code maps nested text after a CRLF to its original source', async () => {
-    const text = '<poml><code whiteSpace="pre">first\r\n``<b>second</b></code></poml>';
+  test.each([
+    ['a\n\nb', '`a  b`'],
+    ['a\r\n \t\r\nb', '`a  \t b`'],
+    ['a\r\rb', '`a  b`'],
+    [' a ', '`  a  `'],
+    ['   ', '`   `'],
+    [' a\r\nb ', '`  a\r\nb  `'],
+    ['a\nb', '`a\nb`'],
+    ['`a\n\nb`', '`` `a  b` ``'],
+  ])('preserves inline code whitespace: %j', async (input, expected) => {
+    expect(await poml(`<poml><code whiteSpace="pre">${input}</code></poml>`)).toBe(expected);
+  });
+
+  test.each([
+    ['first\r\n``', '', '```first ``', '```'],
+    [' first\r\n\r\n', ' ', '`  first  ', '  `'],
+  ])('inline code maps nested text after %j to its original source', async (before, after, start, end) => {
+    const text = `<poml><code whiteSpace="pre">${before}<b>second</b>${after}</code></poml>`;
     const segments = writeWithSourceMap(await read(text), { speaker: true });
     expect(segments).toMatchObject([
       {
         content: [
-          { content: '```first ``' },
+          { content: start },
           { content: '**second**', startIndex: text.indexOf('<b>'), endIndex: text.indexOf('</b>') + 3 },
-          { content: '```' },
+          { content: end },
         ],
       },
     ]);
