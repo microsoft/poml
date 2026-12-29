@@ -21,6 +21,65 @@ describe('endToEnd', () => {
     expect(element).toBe('Hello, world!');
   });
 
+  test.each([
+    ['<let name="flag" value="true"/><p>flag: {{flag}}, 2 > 1: {{ 2 > 1 }}</p>', 'flag: true, 2 > 1: true'],
+    ['<p>{{false}}</p>', 'false'],
+    [
+      '<let name="all" value="[1,2]"/><list><item for="x in all">{{x}} first={{loop.first}}</item></list>',
+      '- 1 first=true\n- 2 first=false',
+    ],
+  ])('renders booleans in template text: %s', async (input, expected) => {
+    expect(await poml(`<poml>${input}</poml>`)).toBe(expected);
+  });
+
+  test('code blocks preserve indentation unless whitespace filtering is requested', async () => {
+    const code = 'def f(x):\n    if x:\n        return 1\n    return 2';
+    expect(await poml(`<poml><code inline="false" lang="python">${code}</code></poml>`)).toBe(
+      '```python\n' + code + '\n```',
+    );
+    expect(await poml('<poml><code inline="false" whiteSpace="filter">x\n  y</code></poml>')).toBe('```\nx y\n```');
+  });
+
+  test.each([
+    ['<code whiteSpace="pre">first\n``second</code>', '```first ``second```'],
+    ['<code whiteSpace="pre">first\r\n``second</code>', '```first ``second```'],
+    ['<code inline="true">a`b</code>', '``a`b``'],
+    ['<code>`a``b`</code>', '``` `a``b` ```'],
+    ['<code inline="false">x\n```\ny</code>', '````\nx\n```\ny\n````'],
+  ])('keeps backticks inside Markdown code: %s', async (input, expected) => {
+    expect(await poml(`<poml>${input}</poml>`)).toBe(expected);
+  });
+
+  test.each([
+    ['a\n\nb', '`a  b`'],
+    ['a\r\n \t\r\nb', '`a  \t b`'],
+    ['a\r\rb', '`a  b`'],
+    [' a ', '`  a  `'],
+    ['   ', '`   `'],
+    [' a\r\nb ', '`  a\r\nb  `'],
+    ['a\nb', '`a\nb`'],
+    ['`a\n\nb`', '`` `a  b` ``'],
+  ])('preserves inline code whitespace: %j', async (input, expected) => {
+    expect(await poml(`<poml><code whiteSpace="pre">${input}</code></poml>`)).toBe(expected);
+  });
+
+  test.each([
+    ['first\r\n``', '', '```first ``', '```'],
+    [' first\r\n\r\n', ' ', '`  first  ', '  `'],
+  ])('inline code maps nested text after %j to its original source', async (before, after, start, end) => {
+    const text = `<poml><code whiteSpace="pre">${before}<b>second</b>${after}</code></poml>`;
+    const segments = writeWithSourceMap(await read(text), { speaker: true });
+    expect(segments).toMatchObject([
+      {
+        content: [
+          { content: start },
+          { content: '**second**', startIndex: text.indexOf('<b>'), endIndex: text.indexOf('</b>') + 3 },
+          { content: end },
+        ],
+      },
+    ]);
+  });
+
   test('whiteSpace', async () => {
     const text = `<poml>
   <!-- Preserve exact formatting with 'pre' -->
