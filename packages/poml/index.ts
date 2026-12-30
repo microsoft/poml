@@ -274,3 +274,4 @@ const renderContent = (content: RichContent) => {
 };
 
 export { setTrace, clearTrace, parseJsonWithBuffers, dumpTrace };
+export * from './integration/longmemory';

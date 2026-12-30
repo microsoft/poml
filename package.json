@@ -489,5 +489,8 @@
       "canvas": "^2.11.2"
     },
     "zod": "^4.0.17"
+  },
+  "optionalDependencies": {
+    "longmemory": "^2.1.6"
   }
 }
