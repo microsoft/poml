@@ -1,6 +1,6 @@
-import { renderToPipeableStream } from 'react-dom/server';
+import * as ReactDOMServer from 'react-dom/server';
 
-import { Writable } from 'stream';
+import { Writable } from 'node:stream';
 
 const pipeableStreamToString = async (stream: (destination: NodeJS.WritableStream) => NodeJS.WritableStream) => {
   return new Promise<string>((resolve, reject) => {
@@ -23,9 +23,32 @@ const pipeableStreamToString = async (stream: (destination: NodeJS.WritableStrea
   });
 };
 
+// React exposes the Web Streams renderer in environments such as Deno and
+// the Node streams renderer in Node.js. The server entry point differs by
+// runtime, so avoid importing either renderer as a required named export.
+type ReadableRenderer = (
+  element: React.ReactNode,
+  options: { onError: (error: unknown) => void },
+) => Promise<ReadableStream<Uint8Array> & { allReady: Promise<void> }>;
+
 export const reactRender = (element: React.ReactElement, shellOnly?: boolean) => {
+  const renderToReadableStream = (
+    ReactDOMServer as typeof ReactDOMServer & { renderToReadableStream?: ReadableRenderer }
+  ).renderToReadableStream;
+  if (typeof ReactDOMServer.renderToPipeableStream !== 'function' && renderToReadableStream) {
+    return new Promise<string>((resolve, reject) => {
+      void (async () => {
+        const stream = await renderToReadableStream(element, { onError: reject });
+        if (!shellOnly) {
+          await stream.allReady;
+        }
+        resolve(await new Response(stream).text());
+      })().catch(reject);
+    });
+  }
+
   const promise = new Promise<string>((resolve, reject) => {
-    const { pipe } = renderToPipeableStream(element, {
+    const { pipe } = ReactDOMServer.renderToPipeableStream(element, {
       onAllReady: () => {
         if (!shellOnly) {
           resolve(pipeableStreamToString(pipe));
