@@ -73,6 +73,7 @@ class LangchainPomlTemplate(PromptTemplate):
     def from_file(
         cls, template_file: Union[str, Path], *args, speaker_mode: bool = True, **kwargs
     ) -> "LangchainPomlTemplate":
+        kwargs["template_format"] = "mustache"
         instance: LangchainPomlTemplate = super().from_file(template_file, **kwargs)  # type: ignore
         instance.template_file = template_file
         instance.speaker_mode = speaker_mode
@@ -80,6 +81,7 @@ class LangchainPomlTemplate(PromptTemplate):
 
     @classmethod
     def from_template(cls, *args, speaker_mode: bool = True, **kwargs) -> "LangchainPomlTemplate":
+        kwargs["template_format"] = "mustache"
         instance: LangchainPomlTemplate = super().from_template(*args, **kwargs)  # type: ignore
         instance.speaker_mode = speaker_mode
         return instance
