@@ -79,6 +79,21 @@ def test_prompt_reuse_appendable():
     assert "Describe B." in second_render[0]["content"]
 
 
+def test_dump_xml_does_not_change_render():
+    with Prompt() as p:
+        with p.paragraph(whiteSpace="pre"):
+            with p.bold():
+                p.text("a")
+            with p.italic():
+                p.text("b")
+
+    compact_xml = p._generate_xml_string(pretty=False)
+    render_before = p.render(chat=False)
+    p.dump_xml()
+    assert p._generate_xml_string(pretty=False) == compact_xml
+    assert p.render(chat=False) == render_before
+
+
 def test_trace():
     clear_trace()
     set_trace(True)
