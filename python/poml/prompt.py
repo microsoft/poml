@@ -1,4 +1,5 @@
 import base64
+import copy
 import json
 import tempfile
 import warnings
@@ -143,9 +144,11 @@ class Prompt(_TagLib):
         xml_strings = []
         for root_el in self.root_elements:
             if pretty:
-                # ET.indent modifies the element in-place (Python 3.9+)
-                ET.indent(root_el, space="  ", level=0)
-                xml_strings.append(ET.tostring(root_el, encoding="unicode", method="xml"))
+                # ET.indent modifies the element in-place (Python 3.9+), so indent a copy
+                # to keep the whitespace added for display out of later renders.
+                pretty_el = copy.deepcopy(root_el)
+                ET.indent(pretty_el, space="  ", level=0)
+                xml_strings.append(ET.tostring(pretty_el, encoding="unicode", method="xml"))
             else:
                 # Serialize compactly without extra whitespace
                 xml_strings.append(ET.tostring(root_el, encoding="unicode", method="xml"))
