@@ -3,8 +3,8 @@
  *
  * Opt-in setup requires Node.js >= 20 and the official `longmemory` npm package
  * (ESM only). Install it explicitly with `npm install longmemory`; the adapter
- * loads it lazily via `await import('longmemory')`, so the default POML path
- * never loads LongMemory unless a caller creates a provider.
+ * loads it lazily through a runtime module name, so the default POML build and
+ * install never resolve LongMemory unless a caller creates a provider.
  */
 export interface LongMemoryOptions {
   store?: 'sqlite';
@@ -15,7 +15,6 @@ export interface LongMemoryOptions {
 
 export interface LongMemoryIngestInput {
   text: string;
-  user_id?: string;
 }
 
 export interface LongMemoryRecallInput {
@@ -43,17 +42,10 @@ interface LongMemoryModule {
   createMemory(options?: LongMemoryOptions): Promise<LongMemoryClient>;
 }
 
+const LONGMEMORY_MODULE = 'longmemory';
+
 async function loadLongMemory(): Promise<LongMemoryModule> {
-  try {
-    return (await import('longmemory')) as unknown as LongMemoryModule;
-  } catch (error) {
-    const getBuiltinModule = (process as any).getBuiltinModule as ((name: string) => any) | undefined;
-    if (typeof getBuiltinModule !== 'function') {
-      throw error;
-    }
-    const nativeRequire = getBuiltinModule('module').createRequire(`${process.cwd()}/package.json`);
-    return nativeRequire('longmemory') as LongMemoryModule;
-  }
+  return (await import(/* webpackIgnore: true */ LONGMEMORY_MODULE)) as unknown as LongMemoryModule;
 }
 
 export class LongMemoryProvider implements MemoryProvider {
@@ -69,9 +61,9 @@ export class LongMemoryProvider implements MemoryProvider {
   }
 
   async ingest(input: LongMemoryIngestInput): Promise<void> {
-    const user_id = input.user_id ?? this.options.user_id;
+    const user_id = this.options.user_id;
     if (!user_id) {
-      throw new Error('LongMemory ingest requires a user_id via the input or provider options.');
+      throw new Error('LongMemory ingest requires a user_id via the provider options.');
     }
     await this.memory.ingest({ user_id, text: input.text });
   }
